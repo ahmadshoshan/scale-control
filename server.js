@@ -142,7 +142,6 @@ get_printer.on('data', (data) => {
                         images
                     });
 
-
                     // استدعاء مباشر مع تأخير
                     // setTimeout(() => {
                     captureImage(images, 'print');
@@ -279,7 +278,7 @@ app.get('/send-command', (req, res) => {
 let match = "";
 let match1 = "";
 let lastMessage = ''; // متغير لتخزين آخر رسالة مستلمة
-let NE = '00';
+let NE = '--';
 
 let sendInterval = null;
 let sendInterval2 = null;
@@ -344,11 +343,11 @@ parser.on('data', (data) => {
         playSoundIfEnabled("yagib_tasfier_almezan.mp3");
 
         // شغّل الإرسال مرة واحدة فقط
-        if (!sendInterval2) {
-            sendInterval2 = setInterval(() => {
-                sendMessageIfEnabled(`يجب تصفير الميزان  ${weight}`);
-            }, 5000);
-        }
+        // if (!sendInterval2) {
+        //     sendInterval2 = setInterval(() => {
+        //         sendMessageIfEnabled(`يجب تصفير الميزان  ${weight}`);
+        //     }, 5000);
+        // }
         ///////////////////////////////////
         // ✅ تسجيل وقت البدء مرة واحدة فقط عند أول دخول للحالة
         // if (weightStartTime === null) {
@@ -404,11 +403,11 @@ parser.on('data', (data) => {
                 });
             }, 1000);
             // شغّل الإرسال مرة واحدة فقط
-            if (!sendInterval3) {
-                sendInterval3 = setInterval(() => {
-                    sendMessageIfEnabled(` يوجد سياره علي الميزان  ${weight}`);
-                }, 5000);
-            }
+            // if (!sendInterval3) {
+            //     sendInterval3 = setInterval(() => {
+            //         sendMessageIfEnabled(` يوجد سياره علي الميزان  ${weight}`);
+            //     }, 5000);
+            // }
         }
 
     } else {
@@ -485,10 +484,8 @@ parser.on('data', (data) => {
 
     if (!isNaN(weight)) {
         // 1. شرط التقاط الصورة: الوزن أكبر من 50 كجم (يمكنك تغيير 50 إلى 20 حسب رغبتك) ولم يتم الالتقاط بعد
-        if (weight > 300 && !isImageCapturedForCurrentVehicle) {
+        if (weight > 300 && !isImageCapturedForCurrentVehicle && (currentMessage.slice(-2).toUpperCase() !== "NE")) {
             isImageCapturedForCurrentVehicle = true; // منع الالتقاط المتكرر
-
-            console.log(`weight=> {{${weight}}}----  (> 50)...`);
 
             // تنظيم الصور في مجلدات حسب التاريخ لتسهيل عرضها مثل الـ DVR
             const todayStr = new Date().toISOString().split('T')[0]; // صيغة YYYY-MM-DD
@@ -496,8 +493,8 @@ parser.on('data', (data) => {
 
             // استدعاء دالة التقاط الصور مع تمرير مسار يحتوي على التاريخ
             captureImage(imageId, `weights/${todayStr}`).then(() => {
-                console.log(' captureImage and save');
-               
+                // console.log(' captureImage and save');
+
                 // إشعار الواجهة الأمامية (اختياري)
                 io.emit('new_weight_image', { date: todayStr, id: imageId, weight: weight });
             }).catch(err => {
@@ -784,7 +781,7 @@ const client = new DigestFetch('admin', 'admin100');
 
 async function captureImage(car_No_Date_weight, targetFolder) {
     console.log(car_No_Date_weight, targetFolder);
-    
+
     // انتظار 1.5 ثانية (1500 ملي ثانية) قبل التقاط الصورة
 
     const urls = [
@@ -794,58 +791,58 @@ async function captureImage(car_No_Date_weight, targetFolder) {
     ];
 
     try {
-       
-        
+
+
         // إنشاء مصفوفة من الوعود (Promises)
         const promises = urls.map(async (url, index) => {
-           
+
             try {
-                
+
                 const response = await client.fetch(url);
-                
+
                 if (!response.ok) {
-                    
+
                     throw new Error(`HTTP error! status: ${response.status}`);
-                     
+
                 }
 
-////////////////////////////////////////////
-       // 1. بناء المسار المطلق (Absolute Path) بدقة
-        const baseDir = path.join(__dirname, 'public', 'images',  targetFolder);
+                ////////////////////////////////////////////
+                // 1. بناء المسار المطلق (Absolute Path) بدقة
+                const baseDir = path.join(__dirname, 'public', 'images', targetFolder);
 
-        // 2. محاولة إنشاء المجلد مع كشف الأخطاء بدقة
-        try {
-            if (!fs.existsSync(baseDir)) {
-                fs.mkdirSync(baseDir, { recursive: true });
-                console.log(` [SUCCESS] ${baseDir}`);
-            } else {
-                console.log(` [INFO]  ${baseDir}`);
-            }
-        } catch (mkdirError) {
-            console.error(` [FATAL ERROR] `, mkdirError.message);
-            return [null, null, null]; // إيقاف العملية إذا فشل إنشاء المجلد
-        }
-////////////////////////////////////////////
+                // 2. محاولة إنشاء المجلد مع كشف الأخطاء بدقة
+                try {
+                    if (!fs.existsSync(baseDir)) {
+                        fs.mkdirSync(baseDir, { recursive: true });
+                        // console.log(` [SUCCESS] ${baseDir}`);
+                    } else {
+                        // console.log(` [INFO]  ${baseDir}`);
+                    }
+                } catch (mkdirError) {
+                    console.error(` [FATAL ERROR] `, mkdirError.message);
+                    return [null, null, null]; // إيقاف العملية إذا فشل إنشاء المجلد
+                }
+                ////////////////////////////////////////////
 
-                
- 
+
+
                 const buffer = await response.arrayBuffer();
                 const fileName = `public/images/${targetFolder}/${car_No_Date_weight}_cam${index + 1}.jpg`;
-               
+
                 fs.writeFileSync(fileName, Buffer.from(buffer));
 
                 console.log(`cam ${index + 1} `);
-                console.log(fileName);
-                
+                // console.log(fileName);
+
                 return fileName;
 
             } catch (error) {
                 console.error(`cam    ${index + 1}:`, error.message || error);
                 return null;
             }
-             
+
         });
- 
+
         // انتظار اكتمال جميع الوعود
         const savedFiles = await Promise.all(promises);
 
@@ -859,40 +856,46 @@ async function captureImage(car_No_Date_weight, targetFolder) {
         console.error('خطأ في تحميل الصور:', error.message || error);
         return [null, null, null];
     }
-    
+
 }
 
 // ═══════════════════════════════════════════════════════════════════
 // 📡 مراقبة النظام (PM2 & Telegram)
 // ═══════════════════════════════════════════════════════════════════
-const pm2 = require('pm2');
-const { sendMessageIfEnabled, sendMessage } = require('./backend/services/telegram/pm2-telegram');
+// const pm2 = require('pm2');
+// const { sendMessageIfEnabled, sendMessage } = require('./backend/services/telegram/pm2-telegram');
 
-pm2.connect(function (err) {
-    if (err) {
-        console.error(err);
-        process.exit(2);
-    }
+// pm2.connect(function (err) {
+//     if (err) {
+//         console.error(err);
+//         process.exit(2);
+//     }
 
-    pm2.launchBus(function (err, bus) {
-        console.log('PM2 Bus launched');
-        sendMessage(`🔄 open `);
-        bus.on('process:event', function (data) {
-            if (data.event === 'exit') {
-                sendMessage(`⚠️ Process ${data.process.name} stopped with code ${data.process.exit_code}`);
-            }
-            if (data.event === 'restart') {
-                sendMessage(`🔄 Process ${data.process.name} restarted`);
-            }
-            if (data.event === 'online') {
-                sendMessage(`✅ Process ${data.process.name} is online`);
-            }
-            if (data.event === 'stop') {
-                sendMessage(`🛑 Process ${data.process.name} stopped`);
-            }
-        });
-    });
-});
+//     pm2.launchBus(function (err, bus) {
+//         console.log('PM2 Bus launched');
+//         sendMessage(`🔄 open `);
+//         bus.on('process:event', function (data) {
+//             if (data.event === 'exit') {
+//                 sendMessage(`⚠️ Process ${data.process.name} stopped with code ${data.process.exit_code}`);
+//             }
+//             if (data.event === 'restart') {
+//                 sendMessage(`🔄 Process ${data.process.name} restarted`);
+//             }
+//             if (data.event === 'online') {
+//                 sendMessage(`✅ Process ${data.process.name} is online`);
+//             }
+//             if (data.event === 'stop') {
+//                 sendMessage(`🛑 Process ${data.process.name} stopped`);
+//             }
+//         });
+//     });
+// });
+
+
+
+
+
+
 
 // const https = require('https');
 // https.get("https://api.telegram.org/bot7965946681:AAEBYL15_UiA3FzvN5r_j1LcgwqLTn8RHuw/sendMessageIfEnabled?chat_id=1390890695&text=Test", res => {
