@@ -473,7 +473,7 @@ netInput?.addEventListener("input", calculateTotal);
 const socket = io();
 
 socket.on('printer:new', (row) => {
-  console.log('🆕 تذكرة جديدة:', row);
+  // console.log('🆕 تذكرة جديدة:', row);
 
   setTimeout(() => {
     const tableBody = document.querySelector('#data-table2 tbody');
@@ -598,7 +598,7 @@ socket.on('play-audio', (fileName) => {
 });
 
 socket.on('response', (data) => {
- console.log(data);
+//  console.log(data);
  const panel = document.getElementById('scaleControlPanel');
 
   if (data && data.toUpperCase() === "OK") {
@@ -882,7 +882,7 @@ async function loadCustomerList() {
     if (!response.ok) throw new Error('فشل في تحميل العملاء');
 
     const data = await response.json();
-    console.log('✅ تم تحميل العملاء:', data.length);
+    // console.log('✅ تم تحميل العملاء:', data.length);
 
     const datalist = document.getElementById('customers');
     if (datalist) {
@@ -952,7 +952,7 @@ function printTicketDir() {
   };
   localStorage.setItem("ticketData", JSON.stringify(row));
   const data = JSON.parse(localStorage.getItem("ticketData"));
-  console.log(data);
+  // console.log(data);
 
   fetch('/print-ticket', {
     method: 'POST',
@@ -1011,7 +1011,7 @@ function showToast(message, type = 'info') {
     toast.show();
   } else {
     // fallback
-    console.log(message);
+    // console.log(message);
   }
 }
 
@@ -1229,3 +1229,63 @@ function playClickSound(res) {
 
 
 
+async function calculateTotalPaid() {
+    const startDateInput = document.getElementById('startDate').value;
+    const endDateInput = document.getElementById('endDate').value;
+    const resultDiv = document.getElementById('totalResult');
+
+    // التحقق من إدخال التواريخ
+    if (!startDateInput || !endDateInput) {
+        resultDiv.innerHTML = '<span class="text-danger fw-bold">⚠️ يرجى اختيار تاريخ البداية والنهاية</span>';
+        return;
+    }
+
+    // دالة لتحويل التاريخ من صيغة المتصفح (YYYY-MM-DD) إلى صيغة قاعدة البيانات (DD/MM/YYYY)
+    const formatDateForDB = (dateStr) => {
+        const [year, month, day] = dateStr.split('-');
+        return `${day}/${month}/${year}`;
+    };
+
+    const dbStartDate = formatDateForDB(startDateInput);
+    const dbEndDate = formatDateForDB(endDateInput);
+
+    // عرض مؤشر التحميل
+    resultDiv.innerHTML = '<div class="spinner-border text-primary" role="status"></div><p class="mt-2">جاري الحساب...</p>';
+
+    try {
+        const response = await fetch(`/api/total-paid?startDate=${dbStartDate}&endDate=${dbEndDate}`);
+        const data = await response.json();
+
+        if (data.success) {
+            // تنسيق الرقم لإضافة فواصل الآلاف وخانتين عشريتين (مثال: 1,250.00)
+            const formattedTotal = parseFloat(data.total).toLocaleString('en-US', { 
+                minimumFractionDigits: 2, 
+                maximumFractionDigits: 2 
+            });
+
+            resultDiv.innerHTML = `
+                <div class="alert alert-success mt-2 mb-0 fw-bold">
+                    💰 إجمالي المبلغ المدفوع<br>
+                    من <strong>${dbStartDate}</strong> إلى <strong>${dbEndDate}</strong><br>
+                    <span style="font-size: 1.8rem; color: #155724;">${formattedTotal} جنيه</span>
+                </div>
+            `;
+        } else {
+            resultDiv.innerHTML = `<span class="text-danger fw-bold">❌ ${data.message}</span>`;
+        }
+    } catch (error) {
+        console.error('خطأ في الاتصال:', error);
+        resultDiv.innerHTML = '<span class="text-danger fw-bold">❌ حدث خطأ في الاتصال بالخادم</span>';
+    }
+}
+
+// (اختياري) تعيين التاريخ الافتراضي ليكون الشهر الحالي عند فتح الصفحة
+window.addEventListener('DOMContentLoaded', () => {
+    const today = new Date();
+    const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
+    
+    const formatDateForInput = (date) => date.toISOString().split('T')[0];
+    
+    document.getElementById('startDate').value = formatDateForInput(firstDay);
+    document.getElementById('endDate').value = formatDateForInput(today);
+});

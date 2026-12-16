@@ -633,6 +633,57 @@
   </div>
 
 
+
+
+
+
+
+
+
+
+
+
+
+<!-- 
+
+<!-- زر التبديل -->
+<button onclick="togglePaidSection()" class="btn btn-primary mb-3">
+    💰   
+</button>
+
+<!-- القسم المخفي -->
+<div id="paidSection" style="display: none;" class="card p-3 mb-4">
+    <h5 class="text-center mb-3">💰 حساب إجمالي المبلغ المدفوع</h5>
+    
+    <div class="row g-2">
+        <div class="col-md-5">
+            <input type="date" id="startDate" class="form-control">
+        </div>
+        <div class="col-md-5">
+            <input type="date" id="endDate" class="form-control">
+        </div>
+        <div class="col-md-2">
+            <button onclick="calculateTotalPaid()" class="btn btn-success w-100">حساب</button>
+        </div>
+    </div>
+
+    <div id="totalResult" class="mt-3 text-center"></div>
+</div>
+
+<script>
+function togglePaidSection() {
+    const section = document.getElementById('paidSection');
+    if (section.style.display === 'none') {
+        section.style.display = 'block';
+    } else {
+        section.style.display = 'none';
+    }
+}
+</script>
+
+
+
+
   <!-- تأثيرات CSS -->
   <style>
     #scaleControlPanel {

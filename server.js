@@ -285,14 +285,11 @@ let sendInterval2 = null;
 let sendInterval3 = null;
 
 let lastSentWeight = null;
-
-// let alertPlayed = false; // لمنع تكرار الصوت
-// let zeroSentTimer = null; // متغير لحفظ حالة إرسال أمر التصفير
-// let weightStartTime = null;
-// استقبال البيانات من الجهاز وإرسالها إلى الواجهة الأمامية
+let currentWeightText = '';
+app.get("/get-weight", (req, res) => {
+    res.send(currentWeightText);
+});
 parser.on('data', (data) => {
-    // console.log(data)
-    // const currentMessage = data.trim();
 
     const currentMessage = data
         // .replace(/[^\p{L}\p{N}]/gu, '')
@@ -308,24 +305,24 @@ parser.on('data', (data) => {
         // console.log(`rec :: ${currentMessage}`); // عرض الرسالة إذا لم تكن مكررة
         if (currentMessage.slice(-2).toUpperCase() === "NE") {
             NE = currentMessage;
-            // console.log(`ne :: ${NE}`);
+
         }
         // تحديث قيمة آخر رسالة
         lastMessage = currentMessage;
     }
 
-    // io.emit('response', data.trim());
-    // let cleanedWeight = data.replace(/[^0-9.-]/g, "");
-    // // تحويل الوزن إلى رقم
-    // const weight = parseFloat(cleanedWeight.trim());
-    // // متغير لتسجيل وقت بدء الحالة
+
 
     let cleanedWeight = data.replace(/[^0-9.-]/g, "");
     const weight = parseFloat(cleanedWeight.trim());
-    app.get("/get-weight", (req, res) => {
-        io.emit('response', data.trim());
-        res.send(data.trim());
-    });
+ 
+
+    currentWeightText = data.trim();
+    // app.get("/get-weight", (req, res) => {
+    //     io.emit('response', data.trim());
+    //     res.send(data.trim());
+    // });
+
     // إرسال الوزن للواجهة فقط عندما تتغير قيمته
     if (!isNaN(weight)) {
         if (weight !== lastSentWeight) {
@@ -339,57 +336,19 @@ parser.on('data', (data) => {
     }
 
     if (!isNaN(weight) && weight < -10 && (currentMessage.slice(-2).toUpperCase() !== "KN")) {
-        // playSoundAlert("yagib_tasfier_almezan.mp3", io);
+      
         playSoundIfEnabled("yagib_tasfier_almezan.mp3");
 
-        // شغّل الإرسال مرة واحدة فقط
-        // if (!sendInterval2) {
-        //     sendInterval2 = setInterval(() => {
-        //         sendMessageIfEnabled(`يجب تصفير الميزان  ${weight}`);
-        //     }, 5000);
-        // }
-        ///////////////////////////////////
-        // ✅ تسجيل وقت البدء مرة واحدة فقط عند أول دخول للحالة
-        // if (weightStartTime === null) {
-        //     weightStartTime = Date.now();
-        //     console.log("start" + weightStartTime);
-        // }
-        //  console.log("is" + weightStartTime);
-
-        // التحقق مما إذا مرت دقيقة
-        // const elapsed = Date.now() - weightStartTime;
-        // console.log(elapsed);
-
-        // if (!zeroSentTimer && elapsed >= 30000) {
-        //         //  
-        //     port.write('kzero\r', (err) => {
-        //         if (err) {
-        //             console.log("err", err);
-        //         } else {
-        //             console.log("✅ zero  ", Math.floor(elapsed / 1000), "ثانية");
-        //             weightStartTime=null;
-        //             zeroSentTimer = true;
-        //         }
-        //     });
-        // }
-        ///////////////////////////
     } else {
         if (sendInterval2) {
             clearInterval(sendInterval2);
             sendInterval2 = null;
 
         }
-        ///////////////////////
-        // if (weightStartTime) {
-        //     weightStartTime = null;
-        // }
-        // if (zeroSentTimer) {
-        //     zeroSentTimer = null;
-        // }
+  
     }
 
     if (!isNaN(weight) && weight > 300) {
-        // playSoundAlert('yogad_sayara_almezan1.mp3', io);
         playSoundIfEnabled("yogad_sayara_almezan1.mp3");
 
 
@@ -402,12 +361,7 @@ parser.on('data', (data) => {
                     }
                 });
             }, 1000);
-            // شغّل الإرسال مرة واحدة فقط
-            // if (!sendInterval3) {
-            //     sendInterval3 = setInterval(() => {
-            //         sendMessageIfEnabled(` يوجد سياره علي الميزان  ${weight}`);
-            //     }, 5000);
-            // }
+   
         }
 
     } else {
@@ -460,14 +414,7 @@ parser.on('data', (data) => {
                 type_id = '';
                 customer_id = '';
 
-                ////////////////////////////////////////////
-                //                 // 🔹 إشعار Telegram
-                //                 sendMessageIfEnabled(`📡 تم إضافة بيانات من الجهاز:
-                // ⚖️ الوزن: ${match[1]}
-                // 📅 التاريخ: ${match1[1]}
-                // 🆔 الرقم: ${NE}
-                // `);
-                ////////////////////////////////////////////
+      
 
             }
             match = ""; match1 = "";
@@ -478,9 +425,7 @@ parser.on('data', (data) => {
     }
     ///////////////////////////////////////////////////////////////////////////
     ///////////////////////////////////////////////////////////////////////////
-    // داخل parser.on('data', (data) => { ...
-    // let cleanedWeight = data.replace(/[^0-9.-]/g, "");
-    // const weight = parseFloat(cleanedWeight.trim());
+
 
     if (!isNaN(weight)) {
         // 1. شرط التقاط الصورة: الوزن أكبر من 50 كجم (يمكنك تغيير 50 إلى 20 حسب رغبتك) ولم يتم الالتقاط بعد
@@ -1305,8 +1250,36 @@ function startFFmpeg(rtspUrlParam = null) {
     }
 
     console.log('Starting FFmpeg...');
+ // ==========================================
+// 🎬 تحديد مسار FFmpeg ديناميكياً
+// ==========================================
+function getFFmpegPath() {
+    // 1. إذا كنا داخل Electron (تطبيق سطح مكتب)
+    if (process.resourcesPath) {
+        return path.join(process.resourcesPath, 'ffmpeg.exe');
+    }
+    
+    // 2. إذا كنا في وضع التطوير (Node.js عادي)
+    const localFFmpeg = path.join(__dirname, 'resources\\ffmpeg\\bin', 'ffmpeg.exe');
+    if (fs.existsSync(localFFmpeg)) {
+        return localFFmpeg;
+    }
+    console.log(localFFmpeg);
+    // 3. المسار الاحتياطي (للتوافق مع التثبيت القديم)
+    return 'C:\\ffmpeg\\bin\\ffmpeg.exe';
+}
 
-    ffmpeg = spawn('C:\\ffmpeg\\bin\\ffmpeg.exe', [
+const ffmpegPath = getFFmpegPath();
+console.log(`🎬 FFmpeg Path: ${ffmpegPath}`);
+
+
+// التحقق من وجود FFmpeg قبل التشغيل
+if (!fs.existsSync(ffmpegPath)) {
+    console.error(`❌ FFmpeg not found at: ${ffmpegPath}`);
+    console.error('📥 Please copy ffmpeg.exe to resources/ folder');
+}
+    // ffmpeg = spawn('C:\\ffmpeg\\bin\\ffmpeg.exe', [
+    ffmpeg = spawn(ffmpegPath, [
         '-rtsp_transport', 'tcp',
         '-i', rtspUrl,
         '-f', 'mpegts',
@@ -1322,21 +1295,13 @@ function startFFmpeg(rtspUrlParam = null) {
         detached: false     // لا تفصل العملية
     });
 
-    let stderrBuffer = '';
+    // let stderrBuffer = '';
 
     ffmpeg.stderr.on('data', (data) => {
-        const output = data.toString();
-        stderrBuffer += output;
+        // const output = data.toString();
+        // stderrBuffer += output;
 
-        // // طباعة فقط الخطوط المهمة
-        // if (output.includes('frame=')) {
-        //     const match = output.match(/frame=\s*(\d+)/);
-        //     if (match) {
-        //         console.log(`FFmpeg: frame ${match[1]}`);
-        //     }
-        // } else if (output.includes('Error') || output.includes('error')) {
-        //     console.error('FFmpeg error:', output);
-        // }
+  
     });
 
     ffmpeg.on('error', (error) => {
@@ -1420,8 +1385,11 @@ function startFFmpeg(rtspUrlParam = null) {
             frameCount = 0;
         }
     }, 60000);
-}
 
+   if (videoBuffer.length > 2 * 1024 * 1024) {
+       videoBuffer = Buffer.alloc(0); // تجاهل بدل التراكم
+   }
+}
 wss.on('connection', (ws, req) => {
 
     // في جزء WebSocket connection
@@ -1601,3 +1569,44 @@ app.delete('/api/dvr/images', (req, res) => {
 
 
 
+   setInterval(() => {
+    const used = process.memoryUsage();
+    console.log(`[MEM] Heap: ${Math.round(used.heapUsed / 1024 / 1024)} MB`);
+}, 60000);
+
+
+
+// ═══════════════════════════════════════════════════════════════════
+// 💰 حساب إجمالي المبلغ المدفوع خلال فترة زمنية
+// ═══════════════════════════════════════════════════════════════════
+app.get('/api/total-paid', (req, res) => {
+    const { startDate, endDate } = req.query;
+
+    if (!startDate || !endDate) {
+        return res.status(400).json({ success: false, message: 'يرجى تحديد تاريخ البداية والنهاية' });
+    }
+
+    // ملاحظة: نستخدم STR_TO_DATE لأن التواريخ في قاعدة البيانات محفوظة كنص بصيغة DD/MM/YYYY
+    const query = `
+        SELECT SUM(paid_amount) as total_paid 
+        FROM printer 
+        WHERE STR_TO_DATE(date, '%d/%m/%Y') BETWEEN STR_TO_DATE(?, '%d/%m/%Y') AND STR_TO_DATE(?, '%d/%m/%Y')
+    `;
+
+    pool.query(query, [startDate, endDate], (err, results) => {
+        if (err) {
+            console.error('❌ خطأ في حساب المبلغ المدفوع:', err);
+            return res.status(500).json({ success: false, message: 'خطأ في قاعدة البيانات' });
+        }
+        
+        // إذا لم تكن هناك بيانات، ستكون النتيجة null، لذا نضع 0 كقيمة افتراضية
+        const total = results[0].total_paid || 0;
+        
+        res.json({ 
+            success: true, 
+            total: total, 
+            startDate, 
+            endDate 
+        });
+    });
+});
